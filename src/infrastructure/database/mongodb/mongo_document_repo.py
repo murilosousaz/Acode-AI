@@ -44,16 +44,18 @@ class MongoDocumentRepository(DocumentRepository):
         logger.info("Inseridos %d chunks na coleção '%s'.", len(result.inserted_ids), self.collection.name)
         return [str(_id) for _id in result.inserted_ids]
 
-    async def source_exists(self, source_file: str) -> bool:
-        doc = await self.collection.find_one(
-            {"metadata.source_file": source_file}, projection={"_id": 1}
-        )
+    async def source_exists(self, source_file: str, owner_id: Optional[str] = None) -> bool:
+        query = {"metadata.source_file": source_file}
+        if owner_id is not None:
+            query["metadata.owner_id"] = owner_id
+        doc = await self.collection.find_one(query, projection={"_id": 1})
         return doc is not None
 
-    async def delete_by_source(self, title: str, source_file: str) -> int:
-        result = await self.collection.delete_many(
-            {"metadata.title": title, "metadata.source_file": source_file}
-        )
+    async def delete_by_source(self, title: str, source_file: str, owner_id: Optional[str] = None) -> int:
+        query = {"metadata.title": title, "metadata.source_file": source_file}
+        if owner_id is not None:
+            query["metadata.owner_id"] = owner_id
+        result = await self.collection.delete_many(query)
         return result.deleted_count
 
     async def search_similar_chunks(
@@ -61,6 +63,7 @@ class MongoDocumentRepository(DocumentRepository):
         query_vector: List[float],
         top_k: int = 5,
         subject: Optional[str] = None,
+        owner_id: Optional[str] = None,
     ) -> List[DocumentChunk]:
         vector_search_stage = {
             "$vectorSearch": {
@@ -74,11 +77,15 @@ class MongoDocumentRepository(DocumentRepository):
             }
         }
 
+        filters = {}
         if subject:
             # `$eq` explícito: forma documentada do pré-filtro do $vectorSearch.
-            vector_search_stage["$vectorSearch"]["filter"] = {
-                "metadata.subject": {"$eq": subject}
-            }
+            filters["metadata.subject"] = {"$eq": subject}
+        if owner_id is not None:
+            # Isolamento obrigatório por conta: nunca confiar em user_id enviado pelo cliente.
+            filters["metadata.owner_id"] = {"$eq": owner_id}
+        if filters:
+            vector_search_stage["$vectorSearch"]["filter"] = filters
 
         pipeline = [
             vector_search_stage,

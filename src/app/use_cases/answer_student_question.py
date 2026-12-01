@@ -90,7 +90,7 @@ class AnswerStudentQuestionUseCase:
     # ------------------------------------------------------------------ passos comuns
     async def _prepare(self, query: QuestionInput) -> "_Prepared":
         # 1. Histórico recente da conversa
-        session = await self.chat_repo.get_session(query.session_id, limit=PROMPT_HISTORY_LIMIT)
+        session = await self.chat_repo.get_session(query.session_id, owner_id=query.owner_id, limit=PROMPT_HISTORY_LIMIT)
         history = [{"role": m.role, "content": m.content} for m in session.messages]
 
         # 2. Busca vetorial dos chunks relevantes. Uma pergunta curta de acompanhamento
@@ -101,7 +101,9 @@ class AnswerStudentQuestionUseCase:
         vectors = await self.embedding_generator.generate_embeddings(texts, purpose="query")
         result_lists = await asyncio.gather(
             *(
-                self.doc_repo.search_similar_chunks(query_vector=v, top_k=self.top_k, subject=query.subject)
+                self.doc_repo.search_similar_chunks(
+                    query_vector=v, top_k=self.top_k, subject=query.subject, owner_id=query.owner_id
+                )
                 for v in vectors
             )
         )
@@ -122,6 +124,7 @@ class AnswerStudentQuestionUseCase:
                 Message(role="user", content=query.question),
                 Message(role="assistant", content=answer_text),
             ],
+            owner_id=query.owner_id,
         )
 
     @staticmethod

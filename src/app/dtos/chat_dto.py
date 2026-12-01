@@ -9,6 +9,7 @@ class QuestionInput:
     session_id: str
     question: str
     subject: Optional[str] = None
+    owner_id: Optional[str] = None
 
 
 @dataclass(frozen=True)

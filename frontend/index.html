@@ -16,12 +16,26 @@
     </script>
   </head>
   <body>
+    <section id="auth-view" class="auth-view" hidden aria-labelledby="auth-title">
+      <form id="auth-form" class="auth-panel">
+        <a class="brand" href="./">AcodeAI</a>
+        <h1 id="auth-title">Entre na sua conta</h1>
+        <p id="auth-description">Acesse suas conversas com segurança.</p>
+        <label for="auth-email">E-mail</label>
+        <input id="auth-email" type="email" autocomplete="username" required maxlength="254" />
+        <label for="auth-password">Senha</label>
+        <input id="auth-password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" />
+        <p id="auth-error" role="alert" class="error" hidden></p>
+        <button id="auth-submit" class="btn-primary" type="submit">Entrar</button>
+        <button id="auth-toggle" class="btn-quiet" type="button">Criar uma conta</button>
+      </form>
+    </section>
     <a class="skip" href="#question">Ir para o campo de pergunta</a>
 
-    <header class="topbar">
+    <header class="topbar" hidden>
       <div class="wrap bar">
         <a class="brand" href="./">AcodeAI</a>
-        <button id="new-chat" class="btn-quiet" type="button">Nova conversa</button>
+        <div class="bar-actions"><button id="new-chat" class="btn-quiet" type="button">Nova conversa</button><button id="logout" class="btn-quiet" type="button">Sair</button></div>
       </div>
       <div class="wrap">
         <div class="tabs" role="tablist" aria-label="Seções do AcodeAI">
@@ -35,7 +49,7 @@
 
     <div id="banner" class="banner" role="status" hidden></div>
 
-    <div id="view-tutor" class="view" role="tabpanel" aria-labelledby="tab-tutor">
+    <div id="view-tutor" class="view" hidden role="tabpanel" aria-labelledby="tab-tutor">
     <main class="thread wrap">
       <noscript>
         <p class="error">Ative o JavaScript do navegador para usar o AcodeAI.</p>
@@ -44,12 +58,12 @@
       <div id="messages" class="messages" role="log" aria-label="Conversa" aria-live="polite" aria-relevant="additions"></div>
       <div id="followups" aria-label="Sugestões de continuação"></div>
       <p class="footnote">
-        As respostas usam os materiais cadastrados e podem conter erros: confira o que for importante.
-        <a href="#materiais">Área do professor</a>
+        As respostas usam seus materiais de estudo e podem conter erros: confira o que for importante.
+        <a href="#materiais">Meus materiais</a>
       </p>
     </main>
 
-    <footer class="dock">
+    <footer class="dock" hidden>
       <div class="wrap">
         <fieldset id="subjects" class="subjects"></fieldset>
 
@@ -79,17 +93,11 @@
 
     <main id="view-materiais" class="thread wrap" role="tabpanel" aria-labelledby="tab-materiais" hidden>
       <form id="upload" class="panel" novalidate>
-        <h1>Materiais de estudo</h1>
+        <h1>Meus materiais de estudo</h1>
         <p class="lead">
-          Envie os PDFs que o tutor deve usar nas respostas. Cada PDF é dividido em trechos e indexado no banco
-          vetorial. Se você enviar de novo o mesmo arquivo com o mesmo título, o conteúdo antigo é substituído.
+          Envie PDFs para sua biblioteca pessoal. Somente você poderá usar esses materiais nas suas respostas.
+          Se enviar novamente o mesmo arquivo com o mesmo título, o conteúdo anterior da sua biblioteca será substituído.
         </p>
-
-        <div>
-          <label for="key">Chave de administrador</label>
-          <input id="key" type="password" autocomplete="current-password" required />
-          <p class="hint">A chave fica só nesta página e não é guardada no navegador.</p>
-        </div>
 
         <div>
           <span class="label" id="drop-label">Arquivos PDF</span>
@@ -146,6 +154,7 @@
     <script src="assets/vendor/marked.umd.js"></script>
     <script src="assets/vendor/purify.min.js"></script>
     <script src="assets/vendor/katex/katex.min.js"></script>
+    <script type="module" src="assets/js/auth.js"></script>
     <script type="module" src="assets/js/chat.js"></script>
     <script type="module" src="assets/js/materials.js"></script>
     <script type="module" src="assets/js/tabs.js"></script>

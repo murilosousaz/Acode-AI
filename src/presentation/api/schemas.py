@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
@@ -60,3 +61,31 @@ class IngestResponse(BaseModel):
     subject: str
     filename: str
     chunks_created: int
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=12, max_length=128)
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls,v:str)->str:
+        v=v.strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",v): raise ValueError("Informe um e-mail válido.")
+        return v
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str = Field(..., min_length=1, max_length=128)
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls,v:str)->str: return v.strip().lower()
+
+class UserOut(BaseModel):
+    id: str
+    email: str
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserOut

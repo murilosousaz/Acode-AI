@@ -62,7 +62,7 @@ function describe(kind, { detail, retryAfter, base }) {
         hint: text ?? "O serviço de IA está fora do ar ou iniciando. Tente de novo em instantes.",
       };
     case "unauthorized":
-      return { title: "Chave de administrador incorreta", hint: "Confira a chave e tente de novo." };
+      return { title: "Sessão não autenticada", hint: "Entre novamente na sua conta para enviar materiais ou acessar seus dados." };
     case "too_large":
       return { title: "Arquivo grande demais", hint: text ?? "O servidor recusou o arquivo por causa do tamanho." };
     case "not_pdf":
@@ -220,6 +220,7 @@ export function createClient({ baseUrl = "", fetchImpl, chatTimeoutMs = DEFAULT_
     }, timeoutMs);
 
     const init = { method, headers: { ...headers }, signal: controller.signal };
+    try { const token = globalThis.sessionStorage?.getItem("acodeai:access_token"); if (token) init.headers.Authorization = `Bearer ${token}`; } catch { /* armazenamento indisponível */ }
     if (json !== undefined) {
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(json);
@@ -348,7 +349,10 @@ export function createClient({ baseUrl = "", fetchImpl, chatTimeoutMs = DEFAULT_
         try {
           response = await doFetch(`${base}${API_PREFIX}/chat/messages/stream`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+            headers: {
+              "Content-Type": "application/json", Accept: "text/event-stream",
+              ...(globalThis.sessionStorage?.getItem("acodeai:access_token") ? { Authorization: `Bearer ${globalThis.sessionStorage.getItem("acodeai:access_token")}` } : {}),
+            },
             body: JSON.stringify(payload),
             signal: controller.signal,
           });
@@ -425,8 +429,8 @@ export function createClient({ baseUrl = "", fetchImpl, chatTimeoutMs = DEFAULT_
       }
     },
 
-    /** Área do professor: envia um PDF. A chave admin vai no header e nunca é guardada. */
-    async uploadDocument({ file, subject, title, apiKey }, { signal } = {}) {
+    /** Envia um PDF para a biblioteca pessoal da conta autenticada (JWT Bearer). */
+    async uploadDocument({ file, subject, title }, { signal } = {}) {
       const form = new FormData();
       form.append("file", file);
       form.append("subject", subject);
@@ -434,7 +438,6 @@ export function createClient({ baseUrl = "", fetchImpl, chatTimeoutMs = DEFAULT_
       return request(`${API_PREFIX}/documents`, {
         method: "POST",
         form,
-        headers: { "X-API-Key": apiKey },
         signal,
         timeoutMs: DEFAULT_UPLOAD_TIMEOUT_MS,
       });

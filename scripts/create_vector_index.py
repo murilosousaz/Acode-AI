@@ -86,12 +86,25 @@ async def create_vector_index():
                         "type": "filter",
                         "path": "metadata.subject",
                     },
+                    {
+                        "type": "filter",
+                        "path": "metadata.owner_id",
+                    },
                 ]
             },
         }
 
-        await collection.create_search_index(model=search_index_definition)
-        print(f" Índice vetorial '{INDEX_NAME}' solicitado com sucesso (dimensões: {settings.EMBEDDING_DIMENSIONS}).")
+        existing = await collection.list_search_indexes(INDEX_NAME).to_list(length=1)
+        if existing:
+            # A busca vetorial agora filtra também por metadata.owner_id. Atualizamos
+            # a definição do índice existente para habilitar o pré-filtro por conta.
+            await collection.update_search_index(
+                INDEX_NAME, definition=search_index_definition["definition"]
+            )
+            print(f" Índice vetorial '{INDEX_NAME}' atualizado com filtro por usuário.")
+        else:
+            await collection.create_search_index(model=search_index_definition)
+            print(f" Índice vetorial '{INDEX_NAME}' solicitado com sucesso (dimensões: {settings.EMBEDDING_DIMENSIONS}).")
         await _wait_until_ready(collection)
     except OperationFailure as e:
         if getattr(e, "code", None) == 68 or "already exists" in str(e).lower():

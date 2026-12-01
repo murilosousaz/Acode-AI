@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import sys
+import argparse
 from pathlib import Path
 
 from src.infrastructure.config.settings import settings
@@ -18,15 +19,24 @@ RAW_PDFS_DIR = Path("data/raw_pdfs")
 
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    # Por padrão pula PDFs já ingeridos (permite retomar após Ctrl+C/erro).
-    # Use --force para reingerir tudo, substituindo os chunks antigos.
-    force = "--force" in sys.argv
+    # Por padrão pula PDFs já ingeridos para a conta selecionada.
+    parser = argparse.ArgumentParser(description="Ingere PDFs na biblioteca pessoal de uma conta AcodeAI.")
+    parser.add_argument("--email", required=True, help="E-mail da conta proprietária dos materiais.")
+    parser.add_argument("--force", action="store_true", help="Reingere os PDFs, substituindo os chunks antigos da conta.")
+    args = parser.parse_args()
+    force = args.force
 
     await connect_to_mongo()
 
     container = await build_container(settings, db_context.db)
     use_case = container.ingest_material
     doc_repo = MongoDocumentRepository(db_context.db)
+    user = await container.user_repo.get_by_email(args.email) if container.user_repo else None
+    if not user:
+        print(f"Conta não encontrada para o e-mail: {args.email}")
+        await close_mongo_connection()
+        sys.exit(2)
+    owner_id = user["id"]
 
     pdf_files = list(RAW_PDFS_DIR.glob("*.pdf"))
     if not pdf_files:
@@ -51,7 +61,7 @@ async def main():
         if subject_enum is Subject.GERAL and raw_subject.strip().lower() != "geral":
             print(f"⚠️  Matéria '{raw_subject}' não reconhecida, usando 'Geral' para '{filename}'.")
 
-        if not force and await doc_repo.source_exists(pdf_path.name):
+        if not force and await doc_repo.source_exists(pdf_path.name, owner_id=owner_id):
             print(f"⏭️  {filename} já ingerido, pulando (use --force para reingerir).")
             continue
 
@@ -62,6 +72,7 @@ async def main():
                 subject=subject,
                 title=title,
                 source_name=pdf_path.name,
+                owner_id=owner_id,
             )
             print(f" {filename} processado com sucesso! ({chunks_count} chunks gravados no MongoDB)")
         except Exception as e:

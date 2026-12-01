@@ -43,6 +43,7 @@ class IngestEducationalMaterialUseCase:
         subject: str,
         title: str,
         source_name: Optional[str] = None,
+        owner_id: Optional[str] = None,
     ) -> int:
         """Ingere um PDF e devolve a quantidade de chunks gravados.
 
@@ -69,11 +70,12 @@ class IngestEducationalMaterialUseCase:
             source_file=source,
             embedding_model=self.embedding_generator.embedding_model,
             document_prefix=self.embedding_generator.document_prefix,
+            owner_id=owner_id,
         )
 
         # Reingerir o mesmo material substitui os chunks antigos (só depois de
         # os embeddings novos estarem prontos, para não perder dados se falhar).
-        removed = await self.doc_repo.delete_by_source(title, source)
+        removed = await self.doc_repo.delete_by_source(title, source, owner_id=owner_id)
         if removed:
             logger.info("'%s': %d chunks antigos substituídos.", title, removed)
 

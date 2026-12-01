@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 
 from src.bootstrap import Container
 from src.domain.value_objects.subject import Subject
-from src.presentation.api.deps import get_container, require_admin
+from src.presentation.api.deps import get_container, get_current_user
 from src.presentation.api.schemas import IngestResponse
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -17,8 +17,7 @@ _CHUNK = 1024 * 1024  # 1 MB
     "",
     response_model=IngestResponse,
     status_code=201,
-    summary="[Admin] Envia um PDF para ser indexado",
-    dependencies=[Depends(require_admin)],
+    summary="Envia um PDF para a biblioteca pessoal do usuário autenticado",
 )
 async def upload_document(
     request: Request,
@@ -26,6 +25,7 @@ async def upload_document(
     subject: Subject = Form(...),
     title: str = Form(..., min_length=1, max_length=200),
     container: Container = Depends(get_container),
+    user: dict = Depends(get_current_user),
 ) -> IngestResponse:
     max_bytes = container.settings.MAX_UPLOAD_MB * 1024 * 1024
 
@@ -53,7 +53,8 @@ async def upload_document(
             raise HTTPException(400, "Arquivo vazio.")
 
         created = await container.ingest_material.execute(
-            pdf_path=tmp_path, subject=subject.value, title=title.strip(), source_name=filename
+            pdf_path=tmp_path, subject=subject.value, title=title.strip(), source_name=filename,
+            owner_id=user["id"],
         )
     finally:
         if os.path.exists(tmp_path):

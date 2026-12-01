@@ -16,7 +16,8 @@ import { renderMarkdown } from "./markdown.js";
 const config = window.ACODEAI ?? {};
 const client = createClient({ baseUrl: config.apiBase ?? "", chatTimeoutMs: config.chatTimeoutMs });
 
-const KEYS = { session: "acodeai:session", subject: "acodeai:subject", messages: "acodeai:messages" };
+const USER_SCOPE = sessionStorage.getItem("acodeai:user_id") ?? "local";
+const KEYS = { session: `acodeai:${USER_SCOPE}:session`, subject: `acodeai:${USER_SCOPE}:subject`, messages: `acodeai:${USER_SCOPE}:messages` };
 const MAX_STORED_MESSAGES = 40;
 const COUNTER_FROM = Math.floor(MAX_QUESTION_CHARS * 0.8);
 const SLOW_HINT_AFTER_S = 15;

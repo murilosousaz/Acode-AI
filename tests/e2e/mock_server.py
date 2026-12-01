@@ -28,7 +28,6 @@ CHAT_PATH = "/api/v1/chat/messages"
 STREAM_PATH = CHAT_PATH + "/stream"
 CHAT_PATHS = {CHAT_PATH, STREAM_PATH}
 AI_DOWN = "O serviço de IA está indisponível no momento. Tente novamente em instantes."
-ADMIN_KEY = "secret"
 MAX_UPLOAD_BYTES = 1024 * 1024
 
 SUBJECTS = [
@@ -163,6 +162,8 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         self._record()
+        if path == "/api/v1/auth/status":
+            return self._send(200, {"required": False})
         if path == "/api/v1/subjects":
             if self.owner.subjects_fail:
                 return self._send(500, {"detail": "Erro interno do servidor."})
@@ -308,8 +309,6 @@ class _Handler(BaseHTTPRequestHandler):
     # ---- upload de PDF (área do professor)
     def _upload(self, raw):
         self._record()
-        if self.headers.get("X-API-Key") != ADMIN_KEY:
-            return self._send(401, {"detail": "Chave de API inválida ou ausente."})
         if len(raw) > MAX_UPLOAD_BYTES + 1024 * 1024:
             return self._send(413, {"detail": "Arquivo maior que o limite de 1 MB."})
 

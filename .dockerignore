@@ -1,7 +1,16 @@
-.venv
+# Ambientes e caches locais (um .venv do Windows/macOS não funciona no container Linux)
+**/.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+**/node_modules
+
+# Controle de versão e segredos (o .env chega ao container via `env_file` do compose)
 .git
 .env
-__pycache__/
-*.pyc
+
+# Não precisam estar na imagem
+tests
 data/raw_pdfs/*
 !data/raw_pdfs/.gitkeep

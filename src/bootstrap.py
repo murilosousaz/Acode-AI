@@ -13,6 +13,7 @@ from src.infrastructure.adapters.rate_limiter import SlidingWindowRateLimiter
 from src.infrastructure.config.settings import Settings
 from src.infrastructure.database.mongodb.mongo_chat_repo import MongoChatRepository
 from src.infrastructure.database.mongodb.mongo_document_repo import MongoDocumentRepository
+from src.infrastructure.database.mongodb.mongo_user_repo import MongoUserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ class Container:
     rate_limiter: SlidingWindowRateLimiter
     # Verificações usadas por GET /health/ready: cada uma levanta exceção se falhar.
     readiness_checks: Dict[str, Callable[[], Awaitable[None]]]
+    user_repo: Optional[MongoUserRepository] = None
     # Diagnóstico do banco de vetores (usado no startup e em scripts/check_embeddings.py).
     check_embeddings: Optional[CheckEmbeddingCompatibilityUseCase] = None
 
@@ -44,6 +46,8 @@ async def build_container(settings: Settings, db) -> Container:
     doc_repo = MongoDocumentRepository(db)
     chat_repo = MongoChatRepository(db)
     await chat_repo.ensure_indexes()
+    user_repo = MongoUserRepository(db)
+    await user_repo.ensure_indexes()
 
     ollama = OllamaAdapter(
         base_url=settings.OLLAMA_BASE_URL,
@@ -67,6 +71,7 @@ async def build_container(settings: Settings, db) -> Container:
         ingest_material=IngestEducationalMaterialUseCase(doc_repo, ollama),
         get_history=GetChatHistoryUseCase(chat_repo),
         clear_history=ClearChatHistoryUseCase(chat_repo),
+        user_repo=user_repo,
         rate_limiter=SlidingWindowRateLimiter(
             requests_limit=settings.RATE_LIMIT_REQUESTS,
             window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,

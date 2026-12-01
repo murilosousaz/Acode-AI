@@ -204,15 +204,14 @@ def upload(c, content=None, name="Fisica_Cinematica.pdf", headers=None, subject=
         f"{API}/documents",
         files={"file": (name, content if content is not None else make_pdf(), "application/pdf")},
         data={"subject": subject, "title": title},
-        headers=headers if headers is not None else {"X-API-Key": "secret"},
+        headers=headers if headers is not None else {},
     )
 
 
-def test_upload_requires_admin_key(client_factory):
-    c = client_factory()
-    assert upload(c, headers={}).status_code == 401
-    assert upload(c, headers={"X-API-Key": "errada"}).status_code == 401
-    assert upload(client_factory(admin_key=""), headers={"X-API-Key": "x"}).status_code == 503
+def test_upload_uses_current_user_as_material_owner(client):
+    # AUTH_REQUIRED=false nos fixtures fornece o usuário isolado de desenvolvimento.
+    # Em produção, get_current_user exige JWT Bearer.
+    assert upload(client, headers={}).status_code == 201
 
 
 def test_upload_pdf_ok(client_factory):
@@ -225,6 +224,7 @@ def test_upload_pdf_ok(client_factory):
     assert body["chunks_created"] == len(repo.saved) > 0
     meta = repo.saved[0].metadata
     assert meta["source_file"] == "Fisica_Cinematica.pdf" and "/tmp" not in str(meta)
+    assert meta["owner_id"] == "development-user"
 
 
 def test_reupload_replaces_chunks_instead_of_duplicating(client_factory):

@@ -14,7 +14,7 @@ from src.infrastructure.database.mongodb.connection import (
 )
 from src.presentation.api.errors import register_exception_handlers
 from src.presentation.api.middleware import UnhandledErrorMiddleware
-from src.presentation.api.routers import chat, documents, meta
+from src.presentation.api.routers import auth, chat, documents, meta
 from src.presentation.web import mount_frontend
 
 API_PREFIX = "/api/v1"
@@ -61,13 +61,14 @@ def create_app(container: Optional[Container] = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=cors_origins,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-API-Key"],
+        allow_headers=["Content-Type", "Authorization"],
         expose_headers=["Retry-After"],
     )
     register_exception_handlers(app)
 
     app.include_router(meta.health_router)
     app.include_router(meta.api_router, prefix=API_PREFIX)
+    app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(chat.router, prefix=API_PREFIX)
     app.include_router(documents.router, prefix=API_PREFIX)
 

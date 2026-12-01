@@ -13,7 +13,6 @@ const $ = (selector) => document.querySelector(selector);
 const el = {
   panel: $("#view-materiais"),
   form: $("#upload"),
-  key: $("#key"),
   file: $("#file"),
   drop: $("#drop"),
   dropTitle: $("#drop-title"),
@@ -239,7 +238,6 @@ function addFiles(fileList) {
 
 // ------------------------------------------------------------------ envio
 function validate() {
-  if (!el.key.value.trim()) return { field: el.key, message: "Digite a chave de administrador." };
 
   const pending = pendingItems();
   if (pending.length === 0) return { field: el.file, message: "Escolha pelo menos um arquivo PDF." };
@@ -292,7 +290,6 @@ async function onSubmit(event) {
     return;
   }
 
-  const apiKey = el.key.value.trim();
   state.run = { items: pendingItems(), total: pendingItems().length };
   state.busy = true;
   state.stopRequested = false;
@@ -303,7 +300,7 @@ async function onSubmit(event) {
   state.timer = setInterval(tick, 1000);
 
   const summary = await processQueue(state.items, {
-    upload: (item) => client.uploadDocument({ file: item.file, subject: item.subject, title: item.title.trim(), apiKey }),
+    upload: (item) => client.uploadDocument({ file: item.file, subject: item.subject, title: item.title.trim() }),
     onChange: onProgress,
     shouldStop: () => state.stopRequested,
   });
@@ -323,7 +320,6 @@ function finish(summary) {
 
   if (summary.abortedBy) {
     showMessage("error", summary.abortedBy.title, `${summary.abortedBy.hint}${done ? ` (${doneBefore} antes do erro.)` : ""}`);
-    if (summary.abortedBy.kind === "unauthorized") el.key.focus();
     return;
   }
   if (summary.stopped) {

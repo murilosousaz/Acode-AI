@@ -20,17 +20,18 @@ class DocumentRepository(ABC):
         query_vector: List[float],
         top_k: int = 5,
         subject: Optional[str] = None,
+        owner_id: Optional[str] = None,
     ) -> List[DocumentChunk]:
         """Realiza busca por similaridade vetorial (kNN) nos chunks armazenados."""
         raise NotImplementedError
 
     @abstractmethod
-    async def source_exists(self, source_file: str) -> bool:
+    async def source_exists(self, source_file: str, owner_id: Optional[str] = None) -> bool:
         """Indica se já existem chunks gravados para o arquivo de origem."""
         raise NotImplementedError
 
     @abstractmethod
-    async def delete_by_source(self, title: str, source_file: str) -> int:
+    async def delete_by_source(self, title: str, source_file: str, owner_id: Optional[str] = None) -> int:
         """Apaga os chunks de um material (mesmo título e arquivo de origem).
 
         Usado para que reingerir um PDF substitua os chunks antigos em vez de

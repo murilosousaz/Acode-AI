@@ -4,7 +4,8 @@ services:
     container_name: acodeai-mongo
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      # Porta do host configurável (MONGO_PORT no .env) caso 27017 já esteja em uso.
+      - "${MONGO_PORT:-27017}:27017"
     environment:
       MONGODB_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-admin}
       MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?defina MONGO_ROOT_PASSWORD no .env}
@@ -20,8 +21,6 @@ services:
     image: ollama/ollama:latest
     container_name: acodeai-ollama
     restart: unless-stopped
-    ports:
-      - "11434:11434"
     environment:
       # O endpoint /v1 (OpenAI-compatível) não permite definir o contexto por
       # requisição; sem isso o Ollama usa um contexto curto e pode truncar
@@ -62,7 +61,7 @@ services:
     container_name: acodeai-api
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     depends_on:
       mongodb:
         condition: service_healthy

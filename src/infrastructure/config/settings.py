@@ -1,6 +1,6 @@
 from typing import Optional
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Campos que não podem ficar em branco no .env (o Pydantic aceita "" como
@@ -54,9 +54,11 @@ class Settings(BaseSettings):
     RATE_LIMIT_REQUESTS: int = 5
     RATE_LIMIT_WINDOW_SECONDS: int = 60
 
-    # Chave exigida (header `X-API-Key`) nos endpoints administrativos, como
-    # o upload de PDFs. Se vazia, esses endpoints ficam desabilitados.
-    ADMIN_API_KEY: Optional[str] = None
+    # Autenticação por conta para endpoints privados e bibliotecas pessoais.
+    AUTH_REQUIRED: bool = True
+    JWT_SECRET_KEY: str = ""
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    PASSWORD_MIN_LENGTH: int = 12
     # Origens do frontend autorizadas pelo CORS, separadas por vírgula.
     CORS_ALLOW_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
     # Tamanho máximo do PDF enviado, em MB.
@@ -74,6 +76,12 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.CORS_ALLOW_ORIGINS.split(",") if o.strip()]
+
+    @model_validator(mode="after")
+    def _validate_jwt_secret(self):
+        if self.AUTH_REQUIRED and (len(self.JWT_SECRET_KEY) < 32 or "SUBSTITUA" in self.JWT_SECRET_KEY):
+            raise ValueError("JWT_SECRET_KEY deve ter pelo menos 32 caracteres quando AUTH_REQUIRED=true.")
+        return self
 
     @field_validator(*_REQUIRED_NON_EMPTY)
     @classmethod

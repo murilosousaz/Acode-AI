@@ -107,20 +107,18 @@ data: {}
 - Modelos "thinking" (qwen3, deepseek-r1) não têm o raciocínio transmitido, só a
   resposta final; nesses modelos a espera até o primeiro pedaço é maior.
 
-### Upload de PDF (admin)
+### Upload de PDF (biblioteca pessoal)
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/documents \
-  -H "X-API-Key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -F "file=@Fisica_Cinematica.pdf" -F "subject=Fisica" -F "title=Cinemática - Cap. 1"
 ```
 
-Respostas: `201` (`chunks_created`), `401` chave errada/ausente, `503` se
-`ADMIN_API_KEY` não estiver configurada, `413` arquivo grande demais, `415`
+Respostas: `201` (`chunks_created`), `401` sem JWT válido, `413` arquivo grande demais, `415`
 não é PDF, `422` matéria inválida ou PDF sem texto extraível. A requisição só
 responde ao fim da vetorização, que pode levar de segundos a minutos para PDFs
-grandes — use um timeout generoso no frontend e **não exponha a chave admin
-no código do navegador** (use um painel admin protegido ou chame por backend).
+grandes — use um timeout generoso no frontend. O `owner_id` é obtido exclusivamente do JWT validado; o cliente não pode escolher a conta proprietária.
 
 ### Exemplo de consumo no frontend
 
@@ -156,16 +154,15 @@ configurar:
 | Endereço                      | O quê                                                   |
 |-------------------------------|---------------------------------------------------------|
 | `http://localhost:8000/`      | Aba **Tutor**: o aluno escolhe a matéria e conversa     |
-| `http://localhost:8000/#materiais` | Aba **Materiais**: envia PDFs de contexto (pede a `ADMIN_API_KEY`) |
+| `http://localhost:8000/#materiais` | Aba **Materiais**: envia PDFs de contexto (usa a conta autenticada e mantém os PDFs privados por usuário) |
 
 O endereço antigo `/admin/` continua funcionando: redireciona para a aba Materiais.
 
-**Aba Materiais** (para o professor): escolha ou arraste **vários PDFs** de uma vez.
+**Aba Materiais** (biblioteca pessoal de cada conta): escolha ou arraste **vários PDFs** de uma vez.
 Cada arquivo entra numa fila com matéria e título editáveis (nomes no formato
 `Fisica_Cinematica.pdf` já preenchem os dois sozinhos). O envio é feito um arquivo por vez
 (`POST /api/v1/documents`), com status por arquivo, botão para parar depois do arquivo atual e
-reenvio só dos que falharam. Trocar para a aba Tutor no meio do envio não o interrompe. A
-chave de administrador fica apenas na memória da página.
+reenvio só dos que falharam. Trocar para a aba Tutor no meio do envio não o interrompe. O JWT da conta autenticada autoriza o envio; os materiais ficam isolados por usuário, inclusive na busca vetorial do RAG.
 
 O que o aluno encontra: perguntas de exemplo para começar, filtro por matéria,
 respostas que aparecem enquanto são escritas (streaming, com botão **Parar**), em
@@ -193,17 +190,17 @@ resposta da IA é sanitizada antes de ir para a página.
 ## Rodando localmente
 
 ```bash
-cp .env.example .env                 # ajuste ADMIN_API_KEY e CORS_ALLOW_ORIGINS
+cp .env.example .env                 # ajuste JWT_SECRET_KEY e CORS_ALLOW_ORIGINS
 uv sync
 
 ollama pull qwen2.5:7b               # chat
 ollama pull nomic-embed-text         # embeddings (768 dimensões)
 docker compose up -d mongodb
 
-uv run python -m scripts.create_vector_index    # uma vez, antes da 1ª ingestão
-uv run python -m scripts.ingest_cli caminho/arquivo.pdf Fisica "Cinemática - Cap. 1"
+uv run python -m scripts.create_vector_index    # cria/atualiza o índice (inclui filtro por usuário)
+uv run python -m scripts.ingest_cli caminho/arquivo.pdf Fisica "Cinemática - Cap. 1" --email usuario@exemplo.com
 # ou em lote: PDFs em data/raw_pdfs/ nomeados Materia_Descricao.pdf
-uv run python -m scripts.ingest_bulks_pdf
+uv run python -m scripts.ingest_bulks_pdf --email usuario@exemplo.com
 
 uv run uvicorn src.presentation.api.main:app --reload
 ```
@@ -231,7 +228,6 @@ o rate limit enxergar o IP real do cliente.
 | `MONGO_URI`                 | ✅          | String de conexão do MongoDB                                        |
 | `MONGO_DB_NAME`             |             | Nome do banco (padrão: `acode-ai`)                                  |
 | `MONGO_ROOT_USERNAME` / `MONGO_ROOT_PASSWORD` | | Credenciais do Mongo local (docker-compose)               |
-| `ADMIN_API_KEY`             |             | Chave do header `X-API-Key` para upload de PDFs; vazia = desabilitado |
 | `CORS_ALLOW_ORIGINS`        |             | Origens do frontend, separadas por vírgula                          |
 | `MAX_UPLOAD_MB`             |             | Tamanho máximo do PDF (padrão: `25`)                                |
 | `SERVE_FRONTEND`            |             | Serve `frontend/` em `/` (padrão: `true`)                           |
@@ -288,7 +284,7 @@ EMBEDDING_DOCUMENT_PREFIX=search_document:
 > em silêncio.
 
 ```bash
-uv run python -m scripts.ingest_bulks_pdf     # reingere data/raw_pdfs/ (substitui os chunks antigos)
+uv run python -m scripts.ingest_bulks_pdf --email usuario@exemplo.com --force  # reingere só na biblioteca dessa conta
 uv run python -m scripts.check_embeddings     # confirma: "Tudo certo" (sai com código 1 se não)
 ```
 
@@ -314,9 +310,8 @@ prefixos e reingira de novo. O mesmo vale ao trocar `OLLAMA_EMBEDDING_MODEL`.
 
 ## Limitações conhecidas / próximos passos
 
-- Sem autenticação de usuários: o `session_id` (UUID não adivinhável) é a única
-  proteção de uma conversa. Para contas reais, adicione login/JWT e associe as
-  sessões ao usuário.
+- Os tokens JWT são access tokens sem refresh token; ao expirar, o usuário deve
+  autenticar novamente. Configure HTTPS em qualquer ambiente acessível pela rede.
 - O rate limit é por IP: numa escola ou cursinho todos os alunos compartilham o
   mesmo IP de saída. Ajuste `RATE_LIMIT_REQUESTS` para o tamanho das turmas.
 - O rate limiter é em memória por processo; com várias réplicas, migre para Redis.
@@ -325,3 +320,32 @@ prefixos e reingira de novo. O mesmo vale ao trocar `OLLAMA_EMBEDDING_MODEL`.
   migrar para a API assíncrona nativa do PyMongo.
 - Os prefixos do `nomic-embed-text` são opcionais e vêm desligados (ver a seção
   *Prefixos de embedding*); ligá-los exige reingerir os PDFs.
+
+
+## Autenticação de usuários
+
+A API exige autenticação por padrão (`AUTH_REQUIRED=true`). Configure `JWT_SECRET_KEY`
+com pelo menos 32 caracteres aleatórios antes de iniciar:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Endpoints: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`,
+`GET /api/v1/auth/me` e `GET /api/v1/auth/status`. Cadastro e login recebem
+`{ "email": "...", "password": "..." }` e retornam um JWT Bearer.
+
+Todas as rotas privadas exigem `Authorization: Bearer <access_token>`. Cada
+sessão no MongoDB e cada trecho de material são vinculados a `owner_id`; a busca
+vetorial, a leitura, a continuação e a exclusão filtram pelo proprietário. O UUID
+identifica a conversa, mas não concede acesso. Os tokens
+expiram conforme `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` (30 minutos por padrão).
+Senhas são armazenadas com PBKDF2-HMAC-SHA256, salt aleatório e 600.000 iterações.
+`AUTH_REQUIRED=false` existe apenas para testes/desenvolvimento isolado; não use em produção.
+
+
+**Dados antigos:** conversas e materiais que ainda não possuem `owner_id` não são
+automaticamente atribuídos a uma conta, pois não há como determinar com segurança
+quem é o proprietário. Eles permanecem no banco, mas não aparecem para contas
+autenticadas. Faça backup antes de qualquer migração manual; PDFs antigos podem ser
+reenviados pela conta correta na aba **Meus materiais**.

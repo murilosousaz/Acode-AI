@@ -33,11 +33,14 @@ def make_repo(collection):
     return repo
 
 
-async def test_subject_filter_uses_explicit_eq():
+async def test_subject_and_owner_filters_use_explicit_eq():
     collection = FakeCollection()
-    await make_repo(collection).search_similar_chunks([0.1, 0.2], top_k=4, subject="Fisica")
+    await make_repo(collection).search_similar_chunks([0.1, 0.2], top_k=4, subject="Fisica", owner_id="user-1")
     stage = collection.pipeline[0]["$vectorSearch"]
-    assert stage["filter"] == {"metadata.subject": {"$eq": "Fisica"}}
+    assert stage["filter"] == {
+        "metadata.subject": {"$eq": "Fisica"},
+        "metadata.owner_id": {"$eq": "user-1"},
+    }
     assert stage["limit"] == 4 and stage["numCandidates"] >= 100 and stage["index"] == "vector_index"
 
 
@@ -45,6 +48,14 @@ async def test_no_subject_means_no_filter():
     collection = FakeCollection()
     await make_repo(collection).search_similar_chunks([0.1], top_k=4)
     assert "filter" not in collection.pipeline[0]["$vectorSearch"]
+
+
+async def test_owner_filter_is_applied_without_subject_filter():
+    collection = FakeCollection()
+    await make_repo(collection).search_similar_chunks([0.1], top_k=4, owner_id="user-2")
+    assert collection.pipeline[0]["$vectorSearch"]["filter"] == {
+        "metadata.owner_id": {"$eq": "user-2"}
+    }
 
 
 async def test_results_carry_score_in_metadata_and_no_embedding():

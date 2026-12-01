@@ -26,14 +26,19 @@ class FakeDocRepo(DocumentRepository):
         self.saved.extend(chunks)
         return [str(i) for i in range(len(chunks))]
 
-    async def source_exists(self, source_file):
-        return any(c.metadata.get("source_file") == source_file for c in self.saved)
+    async def source_exists(self, source_file, owner_id=None):
+        return any(
+            c.metadata.get("source_file") == source_file
+            and (owner_id is None or c.metadata.get("owner_id") == owner_id)
+            for c in self.saved
+        )
 
-    async def delete_by_source(self, title, source_file):
+    async def delete_by_source(self, title, source_file, owner_id=None):
         before = len(self.saved)
         self.saved = [
             c for c in self.saved
-            if not (c.metadata.get("title") == title and c.metadata.get("source_file") == source_file)
+            if not (c.metadata.get("title") == title and c.metadata.get("source_file") == source_file
+                    and (owner_id is None or c.metadata.get("owner_id") == owner_id))
         ]
         return before - len(self.saved)
 
@@ -43,8 +48,9 @@ class FakeDocRepo(DocumentRepository):
         )
         return [EmbeddingStamp(model=m, document_prefix=p, count=n) for (m, p), n in counts.items()]
 
-    async def search_similar_chunks(self, query_vector, top_k=5, subject=None):
+    async def search_similar_chunks(self, query_vector, top_k=5, subject=None, owner_id=None):
         self.last_subject = subject
+        self.last_owner_id = owner_id
         return [
             DocumentChunk(
                 content="A velocidade média é a variação do espaço dividida pelo tempo. " * 10,
@@ -55,23 +61,34 @@ class FakeDocRepo(DocumentRepository):
 
 
 class EmptyDocRepo(FakeDocRepo):
-    async def search_similar_chunks(self, query_vector, top_k=5, subject=None):
+    async def search_similar_chunks(self, query_vector, top_k=5, subject=None, owner_id=None):
         return []
 
 
 class FakeChatRepo(ChatRepository):
     def __init__(self):
         self.data: Dict[str, List[Message]] = {}
+        self.owners: Dict[str, str] = {}
 
-    async def get_session(self, session_id, limit=None):
+    async def get_session(self, session_id, owner_id=None, limit=None):
+        if owner_id is not None and self.owners.get(session_id) != owner_id:
+            return ChatSession(session_id, [])
         msgs = self.data.get(session_id, [])
         return ChatSession(session_id, msgs[-limit:] if limit else list(msgs))
 
-    async def add_messages(self, session_id, messages):
+    async def add_messages(self, session_id, messages, owner_id=None):
+        if owner_id is not None:
+            self.owners[session_id] = owner_id
         self.data.setdefault(session_id, []).extend(messages)
 
-    async def clear_history(self, session_id):
+    async def clear_history(self, session_id, owner_id=None):
+        if owner_id is not None and self.owners.get(session_id) != owner_id:
+            return
         self.data.pop(session_id, None)
+        self.owners.pop(session_id, None)
+
+    async def session_available_to(self, session_id, owner_id):
+        return session_id not in self.owners or self.owners[session_id] == owner_id
 
 
 class FakeAI:
@@ -115,7 +132,7 @@ class ScriptedDocRepo(FakeDocRepo):
         self.scripted = list(scripted)
         self.calls: List[Optional[str]] = []
 
-    async def search_similar_chunks(self, query_vector, top_k=5, subject=None):
+    async def search_similar_chunks(self, query_vector, top_k=5, subject=None, owner_id=None):
         self.calls.append(subject)
         return self.scripted[len(self.calls) - 1]
 

@@ -198,12 +198,12 @@ test("readiness: 503 = não pronto (sem lançar); rede fora = lança network", a
   );
 });
 
-test("uploadDocument envia multipart com a chave no header X-API-Key", async () => {
+test("uploadDocument envia multipart sem chave administrativa; autenticação vem do JWT", async () => {
   const { client, calls } = clientWith(() => json(201, { title: "T", subject: "Fisica", filename: "a.pdf", chunks_created: 12 }));
   const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "a.pdf", { type: "application/pdf" });
-  const result = await client.uploadDocument({ file, subject: "Fisica", title: "T", apiKey: "segredo" });
+  const result = await client.uploadDocument({ file, subject: "Fisica", title: "T" });
   assert.equal(result.chunks_created, 12);
-  assert.equal(calls[0].init.headers["X-API-Key"], "segredo");
+  assert.equal(calls[0].init.headers["X-API-Key"], undefined);
   assert.equal(calls[0].init.headers["Content-Type"], undefined); // o navegador define o boundary
   assert.equal(calls[0].body.get("subject"), "Fisica");
   assert.equal(calls[0].body.get("file").name, "a.pdf");
@@ -211,8 +211,8 @@ test("uploadDocument envia multipart com a chave no header X-API-Key", async () 
 
 test("upload: 401, 413, 415 e 422 viram tipos próprios", async () => {
   const run = (status, body) =>
-    clientWith(() => json(status, body)).client.uploadDocument({ file: new File(["x"], "a.pdf"), subject: "Geral", title: "t", apiKey: "k" });
-  await rejects(run(401, { detail: "Chave de API inválida ou ausente." }), "unauthorized");
+    clientWith(() => json(status, body)).client.uploadDocument({ file: new File(["x"], "a.pdf"), subject: "Geral", title: "t" });
+  await rejects(run(401, { detail: "Autenticação obrigatória." }), "unauthorized");
   await rejects(run(413, { detail: "Arquivo maior que o limite de 25 MB." }), "too_large");
   await rejects(run(415, { detail: "não é PDF" }), "not_pdf");
   await assert.rejects(run(422, { detail: "Nenhum texto extraível no PDF (provavelmente é digitalizado)." }), (e) => {

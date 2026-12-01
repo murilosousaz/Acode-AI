@@ -7,7 +7,7 @@ PDF = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n"
 
 def open_materials(page):
     page.goto("/#materiais")
-    expect(page.get_by_role("heading", name="Materiais de estudo")).to_be_visible()
+    expect(page.get_by_role("heading", name="Meus materiais de estudo")).to_be_visible()
 
 
 def pdf(name, content=PDF, mime="application/pdf"):
@@ -22,8 +22,7 @@ def upload_posts(mock_api):
     return [r for r in mock_api.requests if r["method"] == "POST" and r["path"] == "/api/v1/documents"]
 
 
-def fill_valid(page, *files, key="secret"):
-    page.fill("#key", key)
+def fill_valid(page, *files):
     choose(page, *files)
 
 
@@ -64,11 +63,11 @@ def test_tabs_work_with_the_keyboard(page):
 
 def test_footer_link_and_old_admin_address_lead_to_the_tab(page):
     page.goto("/")
-    page.get_by_role("link", name="Área do professor").click()
+    page.get_by_role("link", name="Meus materiais").click()
     expect(page.locator("#view-materiais")).to_be_visible()
 
     page.goto("/admin")  # endereço antigo: redireciona para a aba
-    expect(page.get_by_role("heading", name="Materiais de estudo")).to_be_visible()
+    expect(page.get_by_role("heading", name="Meus materiais de estudo")).to_be_visible()
 
 
 def test_a_pending_answer_survives_a_visit_to_the_materials_tab(page):
@@ -146,7 +145,7 @@ def test_dropping_files_anywhere_on_the_tab_adds_them(page):
 
 
 # ------------------------------------------------------------------ envio
-def test_batch_upload_sends_each_file_with_the_key_in_the_header(page, mock_api):
+def test_batch_upload_sends_each_file_without_admin_key(page, mock_api):
     open_materials(page)
     fill_valid(page, pdf("Fisica_Cinematica.pdf"), pdf("Quimica_Ligacoes.pdf"))
     page.click("#submit")
@@ -158,7 +157,7 @@ def test_batch_upload_sends_each_file_with_the_key_in_the_header(page, mock_api)
 
     posts = upload_posts(mock_api)
     assert len(posts) == 2
-    assert all(p["headers"]["x-api-key"] == "secret" for p in posts)
+    assert all("x-api-key" not in p["headers"] for p in posts)
     assert all(p["headers"]["content-type"].startswith("multipart/form-data") for p in posts)
     assert mock_api.uploads == [
         {"filename": "Fisica_Cinematica.pdf", "subject": "Fisica", "title": "Fisica Cinematica"},
@@ -181,14 +180,13 @@ def test_edited_title_and_subject_are_what_gets_sent(page, mock_api):
     assert mock_api.uploads[0]["subject"] == "Geral"
 
 
-def test_admin_key_is_never_stored_in_the_browser(page):
+def test_material_upload_has_no_admin_key_field(page):
     open_materials(page)
+    assert page.locator("#key").count() == 0
+    assert "Chave de administrador" not in page.content()
     fill_valid(page)
     page.click("#submit")
     expect(page.locator(".result")).to_be_visible()
-    stored = page.evaluate("JSON.stringify([localStorage, sessionStorage, document.cookie])")
-    assert "secret" not in stored
-    assert page.get_attribute("#key", "type") == "password"
 
 
 def test_progress_is_shown_in_the_tab_and_the_form_is_locked_meanwhile(page):
@@ -236,21 +234,20 @@ def test_stop_after_current_file_pauses_the_queue(page, mock_api):
     expect(page.locator("#submit")).to_have_text("Enviar e indexar (1)")
 
 
-def test_wrong_key_stops_the_queue_and_focuses_the_key_field(page, mock_api):
+def test_expired_login_stops_the_queue_without_admin_key(page, mock_api):
     open_materials(page)
-    fill_valid(page, pdf("Fisica_A.pdf"), pdf("Fisica_B.pdf"), key="errada")
+    fill_valid(page, pdf("Fisica_A.pdf"), pdf("Fisica_B.pdf"))
+    page.route("**/api/v1/documents", lambda route: route.fulfill(
+        status=401, content_type="application/json", body='{"detail":"Autenticação obrigatória."}'
+    ))
     page.click("#submit")
-    expect(page.locator("#status .error-title")).to_have_text("Chave de administrador incorreta")
-    assert page.evaluate("document.activeElement.id") == "key"
-    assert len(upload_posts(mock_api)) == 1  # não insiste com o segundo arquivo
+    expect(page.locator("#status .error-title")).to_have_text("Sessão não autenticada")
+    assert len(upload_posts(mock_api)) == 1
     assert [li.get_attribute("data-status") for li in page.locator(".q-item").all()] == ["error", "waiting"]
 
 
 def test_missing_fields_are_caught_before_any_request(page, mock_api):
     open_materials(page)
-    page.click("#submit")
-    expect(page.locator(".error-hint")).to_have_text("Digite a chave de administrador.")
-    page.fill("#key", "secret")
     page.click("#submit")
     expect(page.locator(".error-hint")).to_have_text("Escolha pelo menos um arquivo PDF.")
 
@@ -276,19 +273,15 @@ def test_server_side_rejections_are_explained_per_file(page):
     expect(page.locator(".q-item").nth(1).locator(".q-msg")).to_contain_text("digitalizado")
 
 
-def test_missing_server_key_message_is_actionable(page):
+def test_upload_authentication_is_required_by_the_api(page):
     open_materials(page)
     fill_valid(page)
-    page.route(
-        "**/api/v1/documents",
-        lambda route: route.fulfill(
-            status=503,
-            content_type="application/json",
-            body='{"detail": "Endpoints administrativos desabilitados: defina ADMIN_API_KEY no servidor."}',
-        ),
-    )
+    page.route("**/api/v1/documents", lambda route: route.fulfill(
+        status=401, content_type="application/json", body='{"detail": "Autenticação obrigatória."}'
+    ))
     page.click("#submit")
-    expect(page.locator("#status .error-hint")).to_contain_text("ADMIN_API_KEY")
+    expect(page.locator("#status .error-title")).to_have_text("Sessão não autenticada")
+    expect(page.locator("#status .error-hint")).to_contain_text("Entre novamente na sua conta")
 
 
 def test_materials_tab_fits_a_phone_without_sideways_scroll(phone):

@@ -1,9 +1,10 @@
-import secrets
 from typing import Optional
 
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.bootstrap import Container
+from src.infrastructure.security.auth import InvalidTokenError, decode_access_token
 
 
 def get_container(request: Request) -> Container:
@@ -27,15 +28,15 @@ async def enforce_rate_limit(request: Request, container: Container = Depends(ge
         )
 
 
-async def require_admin(
-    x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
-    container: Container = Depends(get_container),
-) -> None:
-    expected = container.settings.ADMIN_API_KEY
-    if not expected:
-        raise HTTPException(
-            status_code=503,
-            detail="Endpoints administrativos desabilitados: defina ADMIN_API_KEY no servidor.",
-        )
-    if not x_api_key or not secrets.compare_digest(x_api_key, expected):
-        raise HTTPException(status_code=401, detail="Chave de API inválida ou ausente.")
+_bearer = HTTPBearer(auto_error=False)
+
+async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer), container: Container = Depends(get_container)) -> dict:
+    if not container.settings.AUTH_REQUIRED: return {"id":"development-user","email":"dev@localhost"}
+    if not credentials or credentials.scheme.lower()!="bearer":
+        raise HTTPException(status_code=401,detail="Autenticação obrigatória.",headers={"WWW-Authenticate":"Bearer"})
+    try: uid=decode_access_token(credentials.credentials,container.settings.JWT_SECRET_KEY)
+    except InvalidTokenError:
+        raise HTTPException(status_code=401,detail="Token inválido ou expirado.",headers={"WWW-Authenticate":"Bearer"})
+    user=await container.user_repo.get_by_id(uid) if container.user_repo else None
+    if not user: raise HTTPException(status_code=401,detail="Conta não encontrada.")
+    return user

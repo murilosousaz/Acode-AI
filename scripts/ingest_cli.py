@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import argparse
 import sys
 
 from src.infrastructure.config.settings import settings
@@ -15,14 +16,13 @@ from src.domain.value_objects.subject import Subject
 
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    if len(sys.argv) < 4:
-        print("Uso incorreto. Exemplo:\n uv run python -m scripts.ingest_cli <caminho_pdf> <materia> <titulo>")
-        print("Matérias reconhecidas: " + ", ".join(s.value for s in Subject))
-        sys.exit(1)
-
-    pdf_path = sys.argv[1]
-    raw_subject = sys.argv[2]
-    title = sys.argv[3]
+    parser = argparse.ArgumentParser(description="Ingere um PDF na biblioteca pessoal de uma conta AcodeAI.")
+    parser.add_argument("pdf_path")
+    parser.add_argument("subject")
+    parser.add_argument("title")
+    parser.add_argument("--email", required=True, help="E-mail da conta proprietária do material.")
+    args = parser.parse_args()
+    pdf_path, raw_subject, title = args.pdf_path, args.subject, args.title
 
     # Normaliza a matéria informada contra o enum Subject, para manter o
     # valor gravado consistente com o filtro usado na busca do chat.
@@ -35,10 +35,16 @@ async def main():
 
     container = await build_container(settings, db_context.db)
     use_case = container.ingest_material
+    user = await container.user_repo.get_by_email(args.email) if container.user_repo else None
+    if not user:
+        print(f"Conta não encontrada para o e-mail: {args.email}")
+        await close_mongo_connection()
+        sys.exit(2)
 
-    print(f"🚀 Iniciando ingestão do PDF: {pdf_path} (Matéria: {subject})...")
+    print(f"🚀 Iniciando ingestão do PDF: {pdf_path} (Matéria: {subject}, conta: {args.email})...")
     inserted_count = await use_case.execute(
-        pdf_path=pdf_path, subject=subject, title=title, source_name=os.path.basename(pdf_path)
+        pdf_path=pdf_path, subject=subject, title=title, source_name=os.path.basename(pdf_path),
+        owner_id=user["id"],
     )
     print(f" Concluído! {inserted_count} chunks gravados no MongoDB.")
 

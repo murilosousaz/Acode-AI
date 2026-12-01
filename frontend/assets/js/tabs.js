@@ -3,7 +3,7 @@
 
 const TABS = [
   { id: "tutor", hash: "", title: document.title, skip: { href: "#question", text: "Ir para o campo de pergunta" } },
-  { id: "materiais", hash: "#materiais", title: "Materiais — AcodeAI", skip: { href: "#key", text: "Ir para o formulário de envio" } },
+  { id: "materiais", hash: "#materiais", title: "Materiais — AcodeAI", skip: { href: "#file", text: "Ir para o formulário de envio" } },
 ];
 
 const $ = (selector) => document.querySelector(selector);
