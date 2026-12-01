@@ -298,6 +298,7 @@ function renderThread() {
 }
 
 function scrollToBottom() {
+  if (el.messages.closest("[hidden]")) return; // aba Materiais aberta: não mexe na rolagem dela
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: scrollBehavior() });
 }
 

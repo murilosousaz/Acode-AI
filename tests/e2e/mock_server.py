@@ -80,6 +80,7 @@ class MockApi:
 
     def __init__(self):
         self.requests = []  # [{method, path, json, headers}]
+        self.uploads = []  # uploads de PDF lidos: [{filename, subject, title}]
         self.sessions = {}
         self.flaky_seen = set()
         self.ready = True
@@ -111,6 +112,7 @@ class MockApi:
     # ---- ajudas para os testes
     def reset(self):
         self.requests.clear()
+        self.uploads.clear()
         self.sessions.clear()
         self.flaky_seen.clear()
         self.ready = True
@@ -320,7 +322,7 @@ class _Handler(BaseHTTPRequestHandler):
             if part.get_filename():
                 file_part = part
             else:
-                fields[name] = part.get_content()
+                fields[name] = (part.get_payload(decode=True) or b"").decode("utf-8")
         if file_part is None:
             return self._send(*validation_error("file"))
         subject, title = fields.get("subject"), (fields.get("title") or "").strip()
@@ -329,6 +331,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not title:
             return self._send(*validation_error("title", "string_too_short"))
 
+        self.owner.uploads.append({"filename": file_part.get_filename(), "subject": subject, "title": title})
         content = file_part.get_payload(decode=True) or b""
         if not content:
             return self._send(400, {"detail": "Arquivo vazio."})
@@ -338,7 +341,9 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(413, {"detail": "Arquivo maior que o limite de 1 MB."})
         if b"NOTEXT" in content:
             return self._send(422, {"detail": "Nenhum texto extraível no PDF (provavelmente é digitalizado). OCR ainda não é suportado."})
-        if "lento" in title:
+        if "falha" in title.lower():
+            return self._send(500, {"detail": "Erro interno do servidor."})
+        if "lento" in title.lower():
             time.sleep(1.5)
         return self._send(201, {"title": title, "subject": subject,
                                 "filename": file_part.get_filename(), "chunks_created": 7})

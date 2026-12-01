@@ -155,8 +155,17 @@ configurar:
 
 | Endereço                      | O quê                                                   |
 |-------------------------------|---------------------------------------------------------|
-| `http://localhost:8000/`      | Tutor: o aluno escolhe a matéria e conversa             |
-| `http://localhost:8000/admin/`| Área do professor: envia PDFs (pede a `ADMIN_API_KEY`)  |
+| `http://localhost:8000/`      | Aba **Tutor**: o aluno escolhe a matéria e conversa     |
+| `http://localhost:8000/#materiais` | Aba **Materiais**: envia PDFs de contexto (pede a `ADMIN_API_KEY`) |
+
+O endereço antigo `/admin/` continua funcionando: redireciona para a aba Materiais.
+
+**Aba Materiais** (para o professor): escolha ou arraste **vários PDFs** de uma vez.
+Cada arquivo entra numa fila com matéria e título editáveis (nomes no formato
+`Fisica_Cinematica.pdf` já preenchem os dois sozinhos). O envio é feito um arquivo por vez
+(`POST /api/v1/documents`), com status por arquivo, botão para parar depois do arquivo atual e
+reenvio só dos que falharam. Trocar para a aba Tutor no meio do envio não o interrompe. A
+chave de administrador fica apenas na memória da página.
 
 O que o aluno encontra: perguntas de exemplo para começar, filtro por matéria,
 respostas que aparecem enquanto são escritas (streaming, com botão **Parar**), em
