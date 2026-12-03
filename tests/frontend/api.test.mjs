@@ -213,7 +213,7 @@ test("upload: 401, 413, 415 e 422 viram tipos próprios", async () => {
   const run = (status, body) =>
     clientWith(() => json(status, body)).client.uploadDocument({ file: new File(["x"], "a.pdf"), subject: "Geral", title: "t" });
   await rejects(run(401, { detail: "Autenticação obrigatória." }), "unauthorized");
-  await rejects(run(413, { detail: "Arquivo maior que o limite de 25 MB." }), "too_large");
+  await rejects(run(413, { detail: "Arquivo maior que o limite de 200 MB." }), "too_large");
   await rejects(run(415, { detail: "não é PDF" }), "not_pdf");
   await assert.rejects(run(422, { detail: "Nenhum texto extraível no PDF (provavelmente é digitalizado)." }), (e) => {
     assert.equal(e.kind, "validation");

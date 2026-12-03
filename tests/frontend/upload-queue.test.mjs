@@ -22,7 +22,7 @@ test("checkFile recusa não-PDF, vazio e grande demais", () => {
   assert.equal(checkFile(file("a.PDF", 5, "")), null); // extensão basta
   assert.equal(checkFile(file("a.txt", 5, "text/plain")), "não é um PDF");
   assert.equal(checkFile(file("a.pdf", 0)), "está vazio");
-  assert.match(checkFile(file("a.pdf", 26 * 1024 * 1024)), /limite de 25 MB/);
+  assert.match(checkFile(file("a.pdf", 201 * 1024 * 1024)), /limite de 200 MB/);
   assert.equal(checkFile(file("a.pdf", 3 * 1024 * 1024), 2), "passa do limite de 2 MB (tem 3,0 MB)");
 });
 

@@ -464,7 +464,7 @@ Use `Ctrl + F5` no navegador para evitar carregar CSS/JavaScript antigo do cache
 4. Escolha a matéria e informe/ajuste o título de cada material.
 5. Inicie o envio e aguarde a indexação.
 
-O sistema envia os arquivos individualmente e mostra o estado de cada um. O tamanho máximo padrão é 25 MB por arquivo (`MAX_UPLOAD_MB`). O arquivo precisa conter texto extraível; PDFs que sejam apenas imagens digitalizadas não são processados porque OCR ainda não está implementado.
+O sistema envia os arquivos individualmente e mostra o estado de cada um. O tamanho máximo padrão é 200 MB por arquivo (`MAX_UPLOAD_MB`). O arquivo precisa conter texto extraível; PDFs que sejam apenas imagens digitalizadas não são processados porque OCR ainda não está implementado.
 
 ### Pela linha de comando — um PDF
 
@@ -584,7 +584,7 @@ As configurações são lidas do arquivo `.env` (ou de variáveis de ambiente). 
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Duração do access token |
 | `PASSWORD_MIN_LENGTH` | `12` | Tamanho mínimo de senha |
 | `CORS_ALLOW_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Origens permitidas, separadas por vírgula |
-| `MAX_UPLOAD_MB` | `25` | Tamanho máximo de cada PDF |
+| `MAX_UPLOAD_MB` | `200` | Tamanho máximo de cada PDF |
 | `SERVE_FRONTEND` | `true` | Serve `frontend/` na raiz da API |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | Endpoint OpenAI-compatível do Ollama; no Compose é sobrescrito para `http://ollama:11434/v1` |
 | `OLLAMA_CHAT_MODEL` | `llama3.2:3b` (recomendado neste guia; defina no `.env`) | Modelo de geração de respostas |

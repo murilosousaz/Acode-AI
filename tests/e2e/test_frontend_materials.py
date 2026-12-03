@@ -124,8 +124,8 @@ def test_same_file_twice_and_invalid_files_are_not_added(page, mock_api):
 
 def test_oversized_file_is_rejected_in_the_browser(page, mock_api):
     open_materials(page)
-    choose(page, pdf("Fisica_Grande.pdf", b"%PDF-" + b"0" * (26 * 1024 * 1024)))
-    expect(page.locator("#rejected")).to_contain_text("25 MB")
+    choose(page, pdf("Fisica_Grande.pdf", b"%PDF-" + b"0" * (201 * 1024 * 1024)))
+    expect(page.locator("#rejected")).to_contain_text("200 MB")
     assert page.locator(".q-item").count() == 0
     assert upload_posts(mock_api) == []
 

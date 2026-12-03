@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     # Origens do frontend autorizadas pelo CORS, separadas por vírgula.
     CORS_ALLOW_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
     # Tamanho máximo do PDF enviado, em MB.
-    MAX_UPLOAD_MB: int = 25
+    MAX_UPLOAD_MB: int = 200
     # Serve a pasta `frontend/` em "/" (mesma origem da API, sem CORS). Desligue
     # se o frontend for hospedado separadamente.
     SERVE_FRONTEND: bool = True

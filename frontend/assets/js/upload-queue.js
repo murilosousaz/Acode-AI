@@ -2,7 +2,7 @@
 
 import { ApiError } from "./api.js";
 
-export const DEFAULT_MAX_MB = 25;
+export const DEFAULT_MAX_MB = 200;
 
 /**
  * Erros que valem para a fila inteira (chave errada, servidor fora do ar...).

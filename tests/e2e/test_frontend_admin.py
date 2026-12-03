@@ -113,9 +113,9 @@ def test_non_pdf_is_rejected_in_the_browser(page, mock_api):
 
 def test_oversized_file_is_rejected_in_the_browser(page, mock_api):
     open_admin(page)
-    choose(page, "Fisica_Grande.pdf", b"%PDF-" + b"0" * (26 * 1024 * 1024))
+    choose(page, "Fisica_Grande.pdf", b"%PDF-" + b"0" * (201 * 1024 * 1024))
     expect(page.locator(".error-title")).to_have_text("Arquivo grande demais")
-    expect(page.locator(".error-hint")).to_contain_text("25 MB")
+    expect(page.locator(".error-hint")).to_contain_text("200 MB")
     assert upload_posts(mock_api) == []
 
 
