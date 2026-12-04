@@ -54,6 +54,8 @@ async def build_container(settings: Settings, db) -> Container:
         chat_model=settings.OLLAMA_CHAT_MODEL,
         embedding_model=settings.OLLAMA_EMBEDDING_MODEL,
         embedding_dimensions=settings.EMBEDDING_DIMENSIONS,
+        embedding_batch_size=settings.EMBEDDING_BATCH_SIZE,
+        embedding_concurrency=settings.EMBEDDING_CONCURRENCY,
         max_tokens=settings.OLLAMA_MAX_TOKENS,
         timeout=settings.OLLAMA_TIMEOUT_SECONDS,
         query_prefix=settings.EMBEDDING_QUERY_PREFIX,

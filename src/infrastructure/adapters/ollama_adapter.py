@@ -27,6 +27,7 @@ class OllamaAdapter:
         max_tokens: int = 2048,
         timeout: float = 180.0,
         embedding_batch_size: int = 32,
+        embedding_concurrency: int = 4,
         max_retries: int = 3,
         query_prefix: str = "",
         document_prefix: str = "",
@@ -42,6 +43,7 @@ class OllamaAdapter:
         self.embedding_dimensions = embedding_dimensions
         self.max_tokens = max_tokens
         self.embedding_batch_size = embedding_batch_size
+        self.embedding_concurrency = embedding_concurrency
         self.max_retries = max_retries
         # Prefixos de tarefa (ex.: nomic-embed-text: "search_query:" / "search_document:").
         # Vazio = sem prefixo (comportamento anterior).
@@ -70,13 +72,24 @@ class OllamaAdapter:
         if prefix:
             texts = [prefix + t for t in texts]
 
-        embeddings: List[List[float]] = []
         size = self.embedding_batch_size
-        total_batches = -(-len(texts) // size)
-        for n, start in enumerate(range(0, len(texts), size), start=1):
-            embeddings.extend(await self._embed_batch(texts[start:start + size]))
-            if total_batches > 1:
-                logger.info("Embeddings: lote %d/%d concluído.", n, total_batches)
+        batches = [texts[i : i + size] for i in range(0, len(texts), size)]
+        total_batches = len(batches)
+
+        # Lotes em paralelo (limitado por um semáforo) para sobrepor a latência
+        # de cada chamada ao Ollama. asyncio.gather preserva a ordem dos
+        # resultados, então os vetores continuam alinhados aos textos.
+        semaphore = asyncio.Semaphore(self.embedding_concurrency)
+
+        async def run(n: int, batch: List[str]) -> List[List[float]]:
+            async with semaphore:
+                vectors = await self._embed_batch(batch)
+                if total_batches > 1:
+                    logger.info("Embeddings: lote %d/%d concluído.", n, total_batches)
+                return vectors
+
+        results = await asyncio.gather(*(run(n, b) for n, b in enumerate(batches, start=1)))
+        embeddings = [vector for batch_vectors in results for vector in batch_vectors]
 
         got = len(embeddings[0])
         if self.embedding_dimensions is not None and got != self.embedding_dimensions:

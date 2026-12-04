@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     # MongoDB e para validar a saída do modelo de embeddings. Se trocar de
     # modelo, ajuste este valor e recrie o índice + reingira os PDFs.
     EMBEDDING_DIMENSIONS: int = 768
+    # Tamanho do lote de textos enviado por chamada ao Ollama (menos chamadas
+    # HTTP) e quantos lotes rodam em paralelo na ingestão (sobrepõe a latência).
+    EMBEDDING_BATCH_SIZE: int = 32
+    EMBEDDING_CONCURRENCY: int = 4
     # Prefixos de tarefa do modelo de embeddings. O nomic-embed-text foi treinado com
     # "search_document:" nos textos guardados e "search_query:" nas perguntas, e a busca
     # melhora usando-os. ATENÇÃO: mudar estes valores exige REINGERIR todos os PDFs

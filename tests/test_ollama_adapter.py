@@ -33,13 +33,21 @@ async def test_embeddings_are_batched_and_ordered():
 
     def handler(request):
         payload = json.loads(request.content)
-        sizes.append(len(payload["input"]))
+        inputs = payload["input"]
+        sizes.append(len(inputs))
         assert payload["model"] == "embed-m" and "dimensions" not in payload
-        return embed_response(len(payload["input"]), 4)
+        # Embedding distinta por texto (código do 1º caractere) para conferir
+        # que os vetores voltam alinhados aos textos mesmo em paralelo.
+        return httpx.Response(200, json={
+            "object": "list", "model": "embed-m", "usage": {"prompt_tokens": 1, "total_tokens": 1},
+            "data": [{"object": "embedding", "index": i, "embedding": [ord(t[0])] * 4} for i, t in enumerate(inputs)],
+        })
 
     adapter = make_adapter(handler, embedding_dimensions=4, embedding_batch_size=2)
     vectors = await adapter.generate_embeddings(["a", "b", "c", "d", "e"])
-    assert len(vectors) == 5 and sizes == [2, 2, 1]
+    assert [v[0] for v in vectors] == [ord("a"), ord("b"), ord("c"), ord("d"), ord("e")]
+    # Com concorrência a ordem de chegada dos lotes não é determinística.
+    assert sorted(sizes) == [1, 2, 2]
 
 
 async def test_dimension_mismatch_fails_loudly():
@@ -236,7 +244,7 @@ async def test_query_and_document_prefixes_are_applied_by_purpose():
 async def test_prefix_is_applied_to_every_batch():
     adapter, sent = capture_inputs(document_prefix="search_document:", embedding_batch_size=2)
     await adapter.generate_embeddings(["a", "b", "c"])
-    assert sent == [["search_document: a", "search_document: b"], ["search_document: c"]]
+    assert sorted(sent) == [["search_document: a", "search_document: b"], ["search_document: c"]]
 
 
 def test_prefix_is_normalized_so_a_dotenv_without_quotes_still_works():
