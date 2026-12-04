@@ -10,13 +10,13 @@ from src.app.use_cases.chat_history import ClearChatHistoryUseCase, GetChatHisto
 from src.app.use_cases.ingest_educational_material import IngestEducationalMaterialUseCase
 from src.infrastructure.adapters.ollama_adapter import OllamaAdapter
 from src.infrastructure.adapters.rate_limiter import SlidingWindowRateLimiter
+from src.infrastructure.adapters.web_search_adapter import DuckDuckGoWebSearcher
 from src.infrastructure.config.settings import Settings
 from src.infrastructure.database.mongodb.mongo_chat_repo import MongoChatRepository
 from src.infrastructure.database.mongodb.mongo_document_repo import MongoDocumentRepository
 from src.infrastructure.database.mongodb.mongo_user_repo import MongoUserRepository
 
 logger = logging.getLogger(__name__)
-
 
 @dataclass
 class Container:
@@ -62,12 +62,21 @@ async def build_container(settings: Settings, db) -> Container:
     check_embeddings = CheckEmbeddingCompatibilityUseCase(doc_repo, ollama)
     await warn_if_embeddings_are_stale(check_embeddings)
 
+    web_searcher = DuckDuckGoWebSearcher() if settings.WEB_SEARCH_ENABLE else None
+
     async def ping_mongo() -> None:
         await db.command("ping")
 
     return Container(
         settings=settings,
-        answer_question=AnswerStudentQuestionUseCase(doc_repo, chat_repo, ollama, ollama),
+        answer_question=AnswerStudentQuestionUseCase(
+            doc_repo,
+            chat_repo,
+            ollama,
+            ollama,
+            web_searcher=web_searcher,
+            web_max_results=settings.WEB_SEARCH_MAX_RESULTS,
+        ),
         ingest_material=IngestEducationalMaterialUseCase(doc_repo, ollama),
         get_history=GetChatHistoryUseCase(chat_repo),
         clear_history=ClearChatHistoryUseCase(chat_repo),

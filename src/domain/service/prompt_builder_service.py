@@ -14,6 +14,8 @@ SYSTEM_PROMPT = (
     "acompanhamento.\n"
     "4. Destaque conceitos em **negrito** e use listas com marcadores quando "
     "apropriado."
+    "5. Quando o contexto vier de uma página da web (com URL), cite a URL "
+    "ao final da resposta."
 )
 
 
@@ -70,10 +72,17 @@ class PromptBuilderService:
 
     @staticmethod
     def build_context(chunks: Iterable[DocumentChunk]) -> str:
-        return "\n\n---\n\n".join(
-            f"[{c.metadata.get('title', 'Material')} - {c.metadata.get('subject', 'Geral')}]:\n{c.content}"
-            for c in chunks
-        )
+        parts = []
+        for c in chunks:
+            title = c.metadata.get("title", "Material")
+            subject = c.metadata.get("subject", "Geral")
+            url = c.metadata.get("url")
+            header = f"[{title} -{subject}]"
+            if url:
+                header += f"({url})"
+            parts.append(f"{header}:\n{c.content}")
+        return "\n\n---\n\n".join(parts)
+
 
     @staticmethod
     def build_messages(
@@ -85,7 +94,7 @@ class PromptBuilderService:
         messages.extend(history)
 
         user_content = (
-            f"CONTEXTO DOS LIVROS/APOSTILAS:\n{context_text}\n\n"
+            f"CONTEXTO:\n{context_text}\n\n"
             f"DÚVIDA DO ESTUDANTE:\n{question}"
         )
         messages.append({"role": "user", "content": user_content})

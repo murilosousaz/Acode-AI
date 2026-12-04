@@ -2,15 +2,17 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from typing import AsyncIterator, Dict, List, Optional
-
 from src.app.dtos.chat_dto import AnswerDTO, AnswerStream, QuestionInput, SourceDTO
 from src.domain.entities.chat_session import Message
 from src.domain.entities.document import DocumentChunk
-from src.domain.ports import ChatCompleter, EmbeddingGenerator
+from src.domain.ports import ChatCompleter, EmbeddingGenerator, WebSearcher
 from src.domain.repositories.chat_repository import ChatRepository
 from src.domain.repositories.document_repository import DocumentRepository
 from src.domain.service.prompt_builder_service import PromptBuilderService
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from src.domain.entities.web_search_result import WebSearchResult
 
+WEB_CONTENT_MAX_CHARS = 4000
 logger = logging.getLogger(__name__)
 
 NO_CONTEXT_MESSAGE = (
@@ -35,13 +37,22 @@ class AnswerStudentQuestionUseCase:
         chat_repo: ChatRepository,
         embedding_generator: EmbeddingGenerator,
         chat_completer: ChatCompleter,
+        web_searcher: Optional[WebSearcher] = None,
         top_k: int = 4,
+        web_max_results: int = 5,
     ):
         self.doc_repo = doc_repo
         self.chat_repo = chat_repo
         self.embedding_generator = embedding_generator
         self.chat_completer = chat_completer
+        self.web_searcher = web_searcher
         self.top_k = top_k
+        self.web_max_results = web_max_results
+        self.text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=800,
+            chunk_overlap=150,
+            separators=["\n\n", "\n", ". ", " ", ""],
+        )
 
     async def execute(self, query: QuestionInput) -> AnswerDTO:
         prepared = await self._prepare(query)
@@ -108,6 +119,8 @@ class AnswerStudentQuestionUseCase:
             )
         )
         chunks = PromptBuilderService.merge_ranked_chunks(result_lists, self.top_k)
+        if not chunks and self.web_searcher is not None:
+            chunks = await self._search_web_and_persist(query.subject, query.owner_id, retrieval_query)
         if not chunks:
             return _Prepared(chunks=[], messages=None)
 
@@ -138,3 +151,58 @@ class AnswerStudentQuestionUseCase:
             excerpt=excerpt,
             score=chunk.metadata.get("score"),
         )
+
+    async def _search_web_and_persist(self, subject, owner_id, search_query):
+        # A web é um fallback: qualquer falha aqui degrada para "sem resultados",
+        # nunca deve virar um erro HTTP.
+        try:
+            results = await self.web_searcher.search(search_query, max_results=self.web_max_results)
+        except Exception:
+            logger.warning("Busca web falhou para '%s'.", search_query, exc_info=True)
+            return []
+        if not results:
+            return []
+
+        fresh = []
+        for r in results:
+            if not await self.doc_repo.source_exists(r.url, owner_id=owner_id):
+                fresh.append(r)
+        if not fresh:
+            return []
+
+        # divide o texto completo de cada página em chunks, como na ingestão de PDF
+        texts: List[str] = []
+        sources: List[WebSearchResult] = []
+        for r in fresh:
+            for text in self._split(r.content[:WEB_CONTENT_MAX_CHARS]):
+                texts.append(text)
+                sources.append(r)
+        if not texts:
+            return []
+
+        vectors = await self.embedding_generator.generate_embeddings(texts,purpose="document")
+
+        chunks = [
+            DocumentChunk(
+                content=text,
+                embedding=vector,
+                metadata={
+                    "title": r.title,
+                    "subject": subject or "Geral",
+                    "source_file": r.url,
+                    "url": r.url,
+                    "source_type": "web",
+                    "embedding_model": self.embedding_generator.embedding_model,
+                    "embedding_document_prefix":self.embedding_generator.document_prefix,
+                    **({"owner_id": owner_id} if owner_id is not None else {}),
+                },
+            )
+            for r, text, vector in zip(sources, texts, vectors)
+        ]
+        await self.doc_repo.save_chunks(chunks)
+        logger.info("Fallback web: %d chunks de %d páginas persistidos.", len(chunks),len(fresh))
+        return chunks[: self.top_k]  # prompt limitado ao mesmo top_k da busca vetorial
+
+    def _split(self, text: str) -> List[str]:
+        normalized = " ".join(text.split())
+        return self.text_splitter.split_text(normalized) if normalized else []

@@ -5,6 +5,7 @@ description = "API do AcodeAI: tutor de vestibular com RAG (MongoDB Vector Searc
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "ddgs>=9.0.0",
     "fastapi>=0.115.0",
     "langchain-text-splitters>=1.1.2",
     "motor>=3.7.1",
@@ -15,6 +16,7 @@ dependencies = [
     "pymupdf>=1.28.2",
     "python-dotenv>=1.2.3",
     "python-multipart>=0.0.20",
+    "trafilatura>=1.8.0",
     "uvicorn[standard]>=0.32.0",
 ]
 

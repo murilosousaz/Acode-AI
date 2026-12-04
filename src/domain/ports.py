@@ -3,8 +3,9 @@
 Os casos de uso dependem apenas destes Protocols; a implementação concreta
 (Ollama) fica na camada de infraestrutura.
 """
-
 from typing import AsyncIterator, Dict, List, Literal, Protocol
+
+from src.domain.entities.web_search_result import WebSearchResult
 
 # "document": texto que vai para o banco (ingestão). "query": pergunta do aluno.
 # Alguns modelos (ex.: nomic-embed-text) rendem mais com um prefixo diferente para cada papel.
@@ -37,4 +38,9 @@ class ChatCompleter(Protocol):
     ) -> AsyncIterator[str]:
         """Como `generate_chat_completion`, mas devolve a resposta aos pedaços,
         conforme o modelo a escreve. Falhas levantam AIServiceUnavailableError."""
+        ...
+
+class WebSearcher(Protocol):
+    async def search(self, query: str, max_results: int = 5) -> List[WebSearchResult]:
+        """Busca na web e devolve resultados."""
         ...

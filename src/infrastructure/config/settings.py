@@ -66,7 +66,8 @@ class Settings(BaseSettings):
     # Serve a pasta `frontend/` em "/" (mesma origem da API, sem CORS). Desligue
     # se o frontend for hospedado separadamente.
     SERVE_FRONTEND: bool = True
-
+    WEB_SEARCH_ENABLE: bool = False
+    WEB_SEARCH_MAX_RESULTS: int = 5
     # `extra="ignore"` evita erro caso o .env antigo ainda tenha variáveis
     # removidas (DISCORD_BOT_TOKEN, GOOGLE_API_KEY, DEEPSEEK_*...).
     model_config = SettingsConfigDict(
