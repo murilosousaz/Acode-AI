@@ -14,6 +14,17 @@ ENV UV_PYTHON_DOWNLOADS=never \
 
 WORKDIR /app
 
+# Tesseract (binário + idioma português): o PyMuPDF roda OCR via get_textpage_ocr
+# para extrair texto de PDFs escaneados (páginas sem camada de texto digital).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        tesseract-ocr \
+        tesseract-ocr-por \
+    && rm -rf /var/lib/apt/lists/*
+# shortcut: caminho do tessdata muda se o Debian subir o Tesseract para a versão 6
+# (/usr/share/tesseract-ocr/6/tessdata). Sem isso, o PyMuPDF não acha os dados de
+# idioma no Tesseract 5 (que imprime --list-langs no stderr) e o OCR só loga warning.
+ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
+
 # Só os manifestos primeiro: a camada com as dependências fica em cache enquanto elas não mudarem.
 # Sem `|| uv sync` de reserva: se falhar, a mensagem de erro real aparece (antes ela era escondida).
 COPY pyproject.toml uv.lock ./
