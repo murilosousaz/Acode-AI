@@ -33,6 +33,7 @@ O projeto inclui uma interface web em HTML/CSS/JavaScript, cadastro e login com 
 - Upload de vários PDFs pela interface web.
 - Biblioteca de materiais individual por usuário: um usuário não consulta os documentos de outro.
 - Filtro de perguntas por matéria e exibição das fontes recuperadas.
+- Fallback de busca na web (DuckDuckGo): quando a biblioteca local não tem material relevante, a API busca páginas na internet e usa o conteúdo como contexto da resposta.
 - Interface responsiva, em português, com suporte a tema claro/escuro.
 - Limite de requisições por IP configurável.
 
@@ -593,10 +594,14 @@ As configurações são lidas do arquivo `.env` (ou de variáveis de ambiente). 
 | `OLLAMA_TIMEOUT_SECONDS` | `180` | Timeout das chamadas ao Ollama |
 | `OLLAMA_CONTEXT_LENGTH` | `8192` no serviço Compose | Contexto configurado no servidor Ollama |
 | `EMBEDDING_DIMENSIONS` | `768` | Dimensão dos vetores; deve corresponder ao modelo e ao índice |
+| `EMBEDDING_BATCH_SIZE` | `32` | Textos enviados por chamada ao Ollama na ingestão |
+| `EMBEDDING_CONCURRENCY` | `4` | Lotes de embeddings processados em paralelo na ingestão |
 | `EMBEDDING_QUERY_PREFIX` | vazio | Prefixo opcional do texto da pergunta |
 | `EMBEDDING_DOCUMENT_PREFIX` | vazio | Prefixo opcional do texto indexado |
 | `RATE_LIMIT_REQUESTS` | `5` | Número de perguntas por IP na janela |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Janela do rate limit em segundos |
+| `WEB_SEARCH_ENABLE` | `false` no código (`true` no `.env.example`) | Ativa o fallback de busca na web |
+| `WEB_SEARCH_MAX_RESULTS` | `5` | Páginas buscadas por pergunta no fallback web |
 
 ### Sobre as dimensões e os prefixos de embeddings
 
@@ -885,6 +890,7 @@ Se não houver uma requisição `POST` de chat nos logs, a falha está ocorrendo
 - Configure HTTPS antes de disponibilizar a aplicação fora da máquina local ou de uma rede confiável.
 - O limitador de requisições é por IP e mantido em memória no processo. Em escolas/cursinhos, vários usuários podem compartilhar o mesmo IP; ajuste os limites conforme necessário. Em múltiplas réplicas, considere um limitador compartilhado.
 - PDFs digitalizados exigem OCR, ainda não implementado.
+- O fallback de busca na web exige internet e persiste o conteúdo baixado como material (`source_type: web`) na biblioteca do usuário. A busca usa DuckDuckGo e falhas degradam silenciosamente para "sem resultados".
 - Materiais e conversas antigos que não tenham `owner_id` não são automaticamente atribuídos a uma conta. Faça backup e reenvie os PDFs pela conta correta ou planeje uma migração controlada.
 - `AUTH_REQUIRED=false` existe para testes/desenvolvimento isolado e não deve ser usado em produção.
 
