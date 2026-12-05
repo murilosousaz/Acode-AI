@@ -24,7 +24,7 @@ class OllamaAdapter:
         chat_model: str,
         embedding_model: str,
         embedding_dimensions: Optional[int] = None,
-        max_tokens: int = 2048,
+        max_tokens: int = 512,
         timeout: float = 180.0,
         embedding_batch_size: int = 32,
         embedding_concurrency: int = 4,

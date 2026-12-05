@@ -22,10 +22,24 @@ services:
     container_name: acodeai-ollama
     restart: unless-stopped
     environment:
-      # O endpoint /v1 (OpenAI-compatível) não permite definir o contexto por
-      # requisição; sem isso o Ollama usa um contexto curto e pode truncar
-      # silenciosamente o prompt do RAG (chunks + histórico).
-      OLLAMA_CONTEXT_LENGTH: 8192
+      # O endpoint /v1 não permite definir o contexto por requisição; sem isso o
+      # Ollama usa um contexto curto e trunca o prompt do RAG (chunks + histórico).
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-8192}
+      # Flash Attention (Turing/1660 SUPER suporta): reduz VRAM do contexto.
+      OLLAMA_FLASH_ATTENTION: "1"
+      # KV cache em q8_0: metade da VRAM do f16 (requer Flash Attention).
+      OLLAMA_KV_CACHE_TYPE: "q8_0"
+      # Uma requisição por vez: cada slot paralelo multiplicaria o KV cache.
+      OLLAMA_NUM_PARALLEL: "1"
+      # Chat + embedding juntos (o embedding é pequeno, ~270 MB).
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      # Mantém os modelos na VRAM entre perguntas (evita recarregar ~5 GB a cada uso).
+      OLLAMA_KEEP_ALIVE: "30m"
+      # Margem reservada de VRAM (150 MB). Se a GPU não estiver ligada a monitor,
+      # pode ser 0; se aparecer erro de memória, suba para 314572800 (300 MB).
+      OLLAMA_GPU_OVERHEAD: "157286400"
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:
@@ -33,14 +47,13 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    # Para usar GPU NVIDIA, descomente:
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: all
-    #           capabilities: [gpu]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   # Baixa os modelos uma vez (ficam salvos no volume ollama_data) e encerra.
   ollama-pull:

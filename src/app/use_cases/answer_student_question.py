@@ -12,7 +12,7 @@ from src.domain.service.prompt_builder_service import PromptBuilderService
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from src.domain.entities.web_search_result import WebSearchResult
 
-WEB_CONTENT_MAX_CHARS = 4000
+WEB_CONTENT_MAX_CHARS = 8000
 logger = logging.getLogger(__name__)
 
 NO_CONTEXT_MESSAGE = (
@@ -20,7 +20,7 @@ NO_CONTEXT_MESSAGE = (
     "estudos. Tente especificar a matéria ou reformular a pergunta."
 )
 
-PROMPT_HISTORY_LIMIT = 10
+PROMPT_HISTORY_LIMIT = 6
 EXCERPT_MAX_CHARS = 240
 
 
@@ -38,7 +38,7 @@ class AnswerStudentQuestionUseCase:
         embedding_generator: EmbeddingGenerator,
         chat_completer: ChatCompleter,
         web_searcher: Optional[WebSearcher] = None,
-        top_k: int = 4,
+        top_k: int = 3,
         web_max_results: int = 5,
     ):
         self.doc_repo = doc_repo
@@ -120,7 +120,8 @@ class AnswerStudentQuestionUseCase:
         )
         chunks = PromptBuilderService.merge_ranked_chunks(result_lists, self.top_k)
         if not chunks and self.web_searcher is not None:
-            chunks = await self._search_web_and_persist(query.subject, query.owner_id, retrieval_query)
+            query_vector = vectors[0] if vectors else None
+            chunks = await self._search_web_and_persist(query.subject, query.owner_id, retrieval_query, query_vector)
         if not chunks:
             return _Prepared(chunks=[], messages=None)
 
@@ -149,12 +150,14 @@ class AnswerStudentQuestionUseCase:
             title=chunk.metadata.get("title", "Material"),
             subject=chunk.metadata.get("subject", "Geral"),
             excerpt=excerpt,
+            url=chunk.metadata.get("url"),
             score=chunk.metadata.get("score"),
         )
 
-    async def _search_web_and_persist(self, subject, owner_id, search_query):
+    async def _search_web_and_persist(self, subject, owner_id, search_query, query_vector=None):
         # A web é um fallback: qualquer falha aqui degrada para "sem resultados",
         # nunca deve virar um erro HTTP.
+        search_query = " ".join(search_query.split())
         try:
             results = await self.web_searcher.search(search_query, max_results=self.web_max_results)
         except Exception:
@@ -180,7 +183,13 @@ class AnswerStudentQuestionUseCase:
         if not texts:
             return []
 
-        vectors = await self.embedding_generator.generate_embeddings(texts,purpose="document")
+        vectors = await self.embedding_generator.generate_embeddings(texts, purpose="document")
+
+        # Sem ordenar, o prompt recebe só o começo de cada página (menu/introdução),
+        # não o trecho que responde. Ordena pela semelhança com a pergunta.
+        triples = list(zip(sources, texts, vectors))
+        if query_vector is not None:
+            triples.sort(key=lambda rtv: self._cosine(query_vector, rtv[2]), reverse=True)
 
         chunks = [
             DocumentChunk(
@@ -193,15 +202,22 @@ class AnswerStudentQuestionUseCase:
                     "url": r.url,
                     "source_type": "web",
                     "embedding_model": self.embedding_generator.embedding_model,
-                    "embedding_document_prefix":self.embedding_generator.document_prefix,
+                    "embedding_document_prefix": self.embedding_generator.document_prefix,
                     **({"owner_id": owner_id} if owner_id is not None else {}),
                 },
             )
-            for r, text, vector in zip(sources, texts, vectors)
+            for r, text, vector in triples
         ]
         await self.doc_repo.save_chunks(chunks)
-        logger.info("Fallback web: %d chunks de %d páginas persistidos.", len(chunks),len(fresh))
+        logger.info("Fallback web: %d chunks de %d páginas persistidos.", len(chunks), len(fresh))
         return chunks[: self.top_k]  # prompt limitado ao mesmo top_k da busca vetorial
+
+    @staticmethod
+    def _cosine(a, b):
+        dot = sum(x * y for x, y in zip(a, b))
+        na = sum(x * x for x in a) ** 0.5
+        nb = sum(x * x for x in b) ** 0.5
+        return dot / (na * nb) if na and nb else 0.0
 
     def _split(self, text: str) -> List[str]:
         normalized = " ".join(text.split())

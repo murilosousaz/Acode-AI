@@ -257,7 +257,9 @@ function sourcesBlock(sources) {
         h(
           "li",
           {},
-          h("span", { class: "source-title" }, s.title),
+          s.url
+            ? h("a", { class: "source-title", href: s.url, target: "_blank", rel: "noopener" }, s.title)
+            : h("span", { class: "source-title" }, s.title),
           s.subject ? h("span", { class: "tag" }, labelFor(s.subject)) : null,
           h("p", { class: "excerpt" }, s.excerpt),
         ),

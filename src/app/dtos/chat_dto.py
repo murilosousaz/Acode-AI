@@ -19,6 +19,7 @@ class SourceDTO:
     title: str
     subject: str
     excerpt: str
+    url: Optional[str] = None
     score: Optional[float] = None
 
 

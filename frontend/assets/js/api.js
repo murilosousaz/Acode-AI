@@ -180,6 +180,7 @@ function normalizeSources(sources) {
     title: s.title ?? "Material",
     subject: s.subject ?? "",
     excerpt: s.excerpt ?? "",
+    url: s.url ?? null,
     score: s.score ?? null,
   }));
 }

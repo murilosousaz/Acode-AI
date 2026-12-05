@@ -52,6 +52,7 @@ def test_event_order_and_payloads():
         "title": "Cinemática",
         "subject": "Fisica",
         "excerpt": meta["sources"][0]["excerpt"],
+        "url": None,
         "score": 0.91,
     }
     assert [d["text"] for n, d in events if n == "token"] == FakeAI.PIECES

@@ -13,9 +13,12 @@ SYSTEM_PROMPT = (
     "3. Utilize o histórico da conversa para entender perguntas de "
     "acompanhamento.\n"
     "4. Destaque conceitos em **negrito** e use listas com marcadores quando "
-    "apropriado."
+    "apropriado.\n"
     "5. Quando o contexto vier de uma página da web (com URL), cite a URL "
-    "ao final da resposta."
+    "ao final da resposta.\n"
+    "6. Seja conciso: responda o essencial, sem rodeios, em poucas frases.\n"
+    "7. Se o contexto vier da web, responda só com o que o trecho afirma; se "
+    "não responder à dúvida, diga que não encontrou."
 )
 
 

@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # scripts/create_vector_index.py).
     OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
     # Limite de tokens da resposta do chat.
-    OLLAMA_MAX_TOKENS: int = 2048
+    OLLAMA_MAX_TOKENS: int = 512
     # Tempo máximo (s) esperando o Ollama. Modelos locais podem ser lentos,
     # principalmente na primeira chamada (carregando o modelo na memória).
     OLLAMA_TIMEOUT_SECONDS: float = 180.0

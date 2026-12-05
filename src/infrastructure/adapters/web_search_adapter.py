@@ -13,8 +13,8 @@ logger = logging.getLogger(__name__)
 
 # DuckDuckGo costuma responder vazio/rate-limitado de forma intermitente; tentamos
 # de novo com espera crescente antes de desistir (a busca web é um fallback opcional).
-_SEARCH_ATTEMPTS = 2
-_RETRY_BACKOFF_SECONDS = 2.0
+_SEARCH_ATTEMPTS = 3
+_RETRY_BACKOFF_SECONDS = 3.0
 # Tempo máximo para baixar cada página (o padrão do trafilatura é 30s).
 _PAGE_FETCH_TIMEOUT = "10"
 

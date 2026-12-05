@@ -94,7 +94,7 @@ async def test_embedding_retries_on_5xx_then_succeeds(monkeypatch):
 async def test_chat_returns_stripped_content_and_sends_max_tokens():
     def handler(request):
         payload = json.loads(request.content)
-        assert payload["model"] == "chat-m" and payload["max_tokens"] == 2048
+        assert payload["model"] == "chat-m" and payload["max_tokens"] == 512
         return httpx.Response(200, json={
             "id": "1", "object": "chat.completion", "created": 0, "model": "chat-m",
             "choices": [{"index": 0, "finish_reason": "stop",
