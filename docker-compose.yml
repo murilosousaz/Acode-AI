@@ -38,8 +38,7 @@ services:
       # Margem reservada de VRAM (150 MB). Se a GPU não estiver ligada a monitor,
       # pode ser 0; se aparecer erro de memória, suba para 314572800 (300 MB).
       OLLAMA_GPU_OVERHEAD: "157286400"
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:
@@ -47,13 +46,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
 
   # Baixa os modelos uma vez (ficam salvos no volume ollama_data) e encerra.
   ollama-pull:
